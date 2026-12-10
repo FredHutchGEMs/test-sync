@@ -29,3 +29,8 @@ render-website: quarto_web
 # What docker image should be used for rendering?
 # The default is jhudsl/base_ottr:main
 rendering-docker-image: 'jhudsl/base_ottr:main'
+
+# GEMS special
+render-github-readme: true
+lo-file-readme: '_learning_objectives.qmd'
+desc-file-readme: '_description.qmd'
