@@ -29,6 +29,9 @@ jobs:
     outputs:
       toggle_website: "${{ env.RENDER_WEBSITE }}"
       rendering_docker_image: "${{ env.RENDERING_DOCKER_IMAGE }}"
+      render_github_readme: "${{ env.RENDER_GITHUB_README }}"
+      lo_file_readme: "${{ env.LO_FILE_README }}"
+      desc_file_readme: "${{ env.DESC_FILE_README }}"
 
   render-course:
     name: Render course preview
@@ -44,3 +47,95 @@ jobs:
           preview: false
           token: ${{ secrets.GH_PAT }}
           docker_image: ${{needs.yaml-check.outputs.rendering_docker_image}}
+          
+  # GEMs special updating
+  update-readme:
+    name: Update GitHub README
+    needs: [yaml-check, render-course]
+    if: ${{needs.yaml-check.outputs.render_github_readme == 'true'}}
+    runs-on: ubuntu-latest
+    container:
+      image: ${{needs.yaml-check.outputs.rendering_docker_image}}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT }} # Needed for the next steps to run
+          
+      # Set up git checkout
+      - name: Set up git checkout
+        run: |
+          git config --global --add safe.directory $GITHUB_WORKSPACE
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+      
+      # Create the md files so that they can be inserted into the README.md
+      - name: Generate md files
+        run: |
+          quarto render ${{needs.yaml-check.outputs.lo_file_readme}} ${{needs.yaml-check.outputs.desc_file_readme}} --to md
+      
+      # Edit the README.md file
+      - name: Inject into README
+        run: |
+          Rscript --vanilla resources/update_readme.R -d '${{needs.yaml-check.outputs.lo_file_readme}}' -s '<!-- LO:START -->' -e '<!-- LO:END -->'
+          Rscript --vanilla resources/update_readme.R -d '${{needs.yaml-check.outputs.desc_file_readme}}' -s '<!-- DESC:START -->' -e '<!-- DESC:END -->'
+          
+      # Stage only README.md and discard other stuff
+      - name: Commit updated README
+        run: |
+          git add README.md
+          git clean -fx
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m 'Populate GitHub README with qmd contents'
+            git pull --rebase origin main
+            git push --force -u origin main
+          else
+            echo "No changes to push"
+          fi
+
+  # GEMs data etc
+  gems-rendering:
+    name: GEMs rendering
+    needs: [yaml-check, render-course, update-readme]
+    runs-on: ubuntu-latest
+    container:
+      image: ${{needs.yaml-check.outputs.rendering_docker_image}}
+
+    steps:
+      - name: Checkout files
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT }} # Needed for the next steps to run
+  
+      # Set up git checkout
+      - name: Set up git checkout
+        run: |
+          git config --global --add safe.directory $GITHUB_WORKSPACE
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+        
+      # Custom for GEMs: Copy over data dir
+      - name: Copy data
+        run: cp -r data docs
+        
+      # Custom for GEMs: create qmd file that only contains the questions
+      - name: Run render questions only file
+        run: Rscript --vanilla resources/questions_only.R   
+        
+      # Custom for GEMs: render docx
+      - name: Run render docx
+        run: |
+          quarto render module/student_activity.qmd --to docx
+          quarto render docs/module/questions_only.qmd --to docx
+  
+      # Commit the rendered course files
+      - name: Commit docs dirc
+        run: |
+          git add --force docs/*
+          git commit -m 'Transfer data directory' || echo "No changes to commit"
+          git status docs/*
+          git pull --rebase origin main
+          git push --force -u origin main  || echo "No changes to push"
