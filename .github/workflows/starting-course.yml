@@ -13,7 +13,9 @@ jobs:
   template-cleanup:
     name: Template Cleanup
     runs-on: ubuntu-latest
-    if: github.event.repository.name != 'OTTR_Template'
+    if: >-
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.repository != 'FredHutchGEMs/fh-gems-template'
     steps:
       - name: checkout repo
         uses: actions/checkout@v4
