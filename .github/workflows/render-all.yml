@@ -84,6 +84,8 @@ jobs:
           
       # Stage only README.md and discard other stuff
       - name: Commit updated README
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           git add README.md
           git clean -fx
@@ -133,9 +135,11 @@ jobs:
   
       # Commit the rendered course files
       - name: Commit docs dirc
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           git add --force docs/*
-          git commit -m 'Transfer data directory' || echo "No changes to commit"
+          git commit -m 'Transfer data directory and render docx' || echo "No changes to commit"
           git status docs/*
-          git pull --rebase origin main
+          git pull origin main -X ours
           git push --force -u origin main  || echo "No changes to push"
