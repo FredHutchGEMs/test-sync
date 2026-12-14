@@ -29,7 +29,7 @@ Refer to the [cheatsheet](https://www.ottrproject.org/cheatsheets/ottr_quarto_we
 
 Contributions are welcome. Please read the [OTTR contributing guide](https://github.com/ottrproject/.github/blob/main/CONTRIBUTING.md).
 
-# {💎 Module Title}
+# 💎 {Module Title}
 
 This source code renders the module [{Module name}]({url the module renders to}). This Module is part of the Genomics Education Modules (GEMs) Program, led by [Fred Hutch Cancer Center](https://www.fredhutch.org/en.html). You can find out more about the project at [genomicseducation.org](https://genomicseducation.org).
 
